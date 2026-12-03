@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "Stream Grabber (Open Source)",
+  "description": "Detects media URLs on pages and downloads them. Original open-source extension with no artificial download limits.",
+  "version": "0.2.0",
+  "permissions": [
+    "downloads",
+    "storage",
+    "tabs",
+    "webRequest",
+    "offscreen",
+    "clipboardWrite"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Stream Grabber",
+    "default_popup": "src/popup.html"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stream Grabber</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <div class="header-left">
+      <p class="eyebrow">
+        <span class="signal-indicator" aria-hidden="true"></span>
+        Media detector
+      </p>
+      <h1>Stream Grabber</h1>
+      <p class="sub">Open source. No artificial limits.</p>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" id="refresh-btn" aria-label="Refresh media scan" title="Refresh (R)">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+      </button>
+      <button class="icon-btn" id="clear-btn" aria-label="Clear detected media" title="Clear all (X)">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+      </button>
+    </div>
+  </header>
+  <div class="toolbar">
+    <div class="search-wrapper">
+      <input id="filter" type="search" placeholder="Filter by type, name, or URL…" aria-label="Filter detected media" autocomplete="off" spellcheck="false">
+      <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    </div>
+  </div>
+  <div id="progress" class="progress" hidden role="status" aria-live="polite">
+    <div class="progress-track">
+      <div id="progress-bar" class="progress-bar"></div>
+      <div id="progress-segments" class="progress-segments" aria-hidden="true"></div>
+    </div>
+    <span id="progress-text" class="progress-text"></span>
+  </div>
+  <main>
+    <div id="status" class="status empty" aria-live="polite">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span>Scanning current tab…</span>
+    </div>
+    <ul id="list" class="list" role="list" aria-label="Detected media items"></ul>
+  </main>
+  <footer>
+    <p>HLS and DASH streams merge in-browser (DASH saves video stream). DRM-protected and CORS-restricted streams cannot be downloaded.</p>
+  </footer>
+  <div class="shortcuts-hint" aria-hidden="true">
+    <kbd>R</kbd> Refresh &nbsp; <kbd>X</kbd> Clear &nbsp; <kbd>/</kbd> Focus search &nbsp; <kbd>Esc</kbd> Close
+  </div>
+  <script src="popup.js" type="module"></script>
+</body>
+</html>

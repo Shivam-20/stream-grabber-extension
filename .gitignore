@@ -1,0 +1,35 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Dependencies
+node_modules/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Editor / IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Build / temp
+dist/
+build/
+.tmp/
+temp/
+
+# Local tooling artifacts
+.playwright-mcp/
+
+# CommandCode local settings
+.commandcode/

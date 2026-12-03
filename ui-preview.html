@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stream Grabber UI Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="src/popup.css">
+  <style>
+    html { background: #0a0e14; }
+    body { margin: 24px auto; border: 1px solid #223040; border-radius: 16px; overflow: hidden; box-shadow: 0 24px 64px rgba(0,0,0,.5), 0 8px 24px rgba(0,0,0,.25); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-left">
+      <p class="eyebrow">
+        <span class="signal-indicator" aria-hidden="true"></span>
+        Media detector
+      </p>
+      <h1>Stream Grabber</h1>
+      <p class="sub">Open source. No artificial limits.</p>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" aria-label="Refresh media scan" title="Refresh (R)">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+      </button>
+      <button class="icon-btn" aria-label="Clear detected media" title="Clear all (X)">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+      </button>
+    </div>
+  </header>
+  <div class="toolbar">
+    <div class="search-wrapper">
+      <input id="filter" type="search" placeholder="Filter by type, name, or URL…" aria-label="Filter detected media" autocomplete="off" spellcheck="false">
+      <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    </div>
+  </div>
+  <div class="progress" role="status" aria-live="polite">
+    <div class="progress-track">
+      <div class="progress-bar" style="width:64%"></div>
+      <div class="progress-segments" aria-hidden="true">
+        <div class="progress-segment active"></div>
+        <div class="progress-segment active"></div>
+        <div class="progress-segment active"></div>
+        <div class="progress-segment active"></div>
+        <div class="progress-segment active"></div>
+        <div class="progress-segment active"></div>
+        <div class="progress-segment active"></div>
+        <div class="progress-segment active"></div>
+        <div class="progress-segment active"></div>
+        <div class="progress-segment active"></div>
+        <div class="progress-segment active"></div>
+        <div class="progress-segment active"></div>
+        <div class="progress-segment active"></div>
+        <div class="progress-segment"></div>
+        <div class="progress-segment"></div>
+        <div class="progress-segment"></div>
+        <div class="progress-segment"></div>
+        <div class="progress-segment"></div>
+        <div class="progress-segment"></div>
+      </div>
+    </div>
+    <span class="progress-text">Merging HLS · 12/19 segments</span>
+  </div>
+  <main>
+    <div id="status" class="status" aria-live="polite">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span>3 items detected</span>
+    </div>
+    <ul id="list" class="list" role="list" aria-label="Detected media items">
+      <li class="item" data-url="demo-1080p.mp4">
+        <div class="thumb"><img alt="" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='192' height='108'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2300d4aa'/%3E%3Cstop offset='1' stop-color='%23008a72'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='192' height='108' fill='url(%23g)'/%3E%3Ccircle cx='96' cy='54' r='22' fill='rgba(19,26,36,.9)'/%3E%3Cpolygon points='88,44 88,64 110,54' fill='%2300d4aa'/%3E%3C/svg%3E"></div>
+        <div class="item-main">
+          <div class="item-top">
+            <div class="meta">
+              <span class="badge kind video">VIDEO</span>
+              <span class="badge size">175.0 MB</span>
+              <span class="badge type">video/mp4</span>
+            </div>
+            <div class="btns">
+              <button class="ghost small icon-only" aria-label="Copy URL" title="Copy URL">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              </button>
+              <button class="primary small">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Download
+              </button>
+            </div>
+          </div>
+          <label class="variant"><span>3 versions</span><select aria-label="Choose version"><option>1080p · 175.0 MB</option><option>720p · 92.3 MB</option><option>480p · 44.1 MB</option></select></label>
+          <div class="name">demo-1080p.mp4</div>
+        </div>
+      </li>
+      <li class="item" data-url="master.m3u8">
+        <div class="thumb thumb-fallback"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 12h4M14 12h4"/><path d="M10 8v8"/></svg></span></div>
+        <div class="item-main">
+          <div class="item-top">
+            <div class="meta">
+              <span class="badge kind hls">HLS</span>
+              <span class="badge type">application/vnd.apple.mpegurl</span>
+            </div>
+            <div class="btns">
+              <button class="ghost small icon-only" aria-label="Copy URL" title="Copy URL">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              </button>
+              <button class="primary small">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Download
+              </button>
+            </div>
+          </div>
+          <div class="name">master.m3u8</div>
+        </div>
+      </li>
+      <li class="item" data-url="podcast-episode.mp3">
+        <div class="thumb thumb-fallback"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span></div>
+        <div class="item-main">
+          <div class="item-top">
+            <div class="meta">
+              <span class="badge kind audio">AUDIO</span>
+              <span class="badge size">23.4 MB</span>
+              <span class="badge type">audio/mpeg</span>
+            </div>
+            <div class="btns">
+              <button class="ghost small icon-only" aria-label="Copy URL" title="Copy URL">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              </button>
+              <button class="primary small">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Download
+              </button>
+            </div>
+          </div>
+          <div class="name">podcast-episode.mp3</div>
+        </div>
+      </li>
+    </ul>
+  </main>
+  <footer>
+    <p>HLS and DASH streams merge in-browser (DASH saves video stream). DRM-protected and CORS-restricted streams cannot be downloaded.</p>
+  </footer>
+  <div class="shortcuts-hint" aria-hidden="true">
+    <kbd>R</kbd> Refresh &nbsp; <kbd>X</kbd> Clear &nbsp; <kbd>/</kbd> Focus search &nbsp; <kbd>Esc</kbd> Close
+  </div>
+</body>
+</html>

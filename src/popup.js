@@ -7,7 +7,12 @@ let refreshInterval = null;
 let isScanning = false;
 let progressSegments = 0;
 let progressActiveSegment = 0;
-let activeMergeJobId = null;
+const activeMergeJobs = new Set();
+let currentKind = "all";
+let currentSort = "newest";
+let initialized = false;
+let clearArmed = false;
+let clearTimer = null;
 
 function metaMarkup(item) {
   const kind = (item.kind || "media").toLowerCase();
@@ -37,22 +42,40 @@ async function getCurrentTab() {
   return tab;
 }
 
-function getFilteredItems() {
-  const q = ($("filter")?.value || "").trim().toLowerCase();
-  const items = [...allItems].sort((a, b) => b.seenAt - a.seenAt);
-  if (!q) return items;
-  return items.filter((item) =>
-    [item.kind, item.filename, item.url, item.contentType]
-      .filter(Boolean)
-      .join(" ")
-      .toLowerCase()
-      .includes(q)
-  );
-}
-
 function displayName(item) {
   const raw = item.filename || "";
   return raw.split("?")[0] || "Detected media";
+}
+
+function itemMatchesQuery(item) {
+  const q = ($("filter")?.value || "").trim().toLowerCase();
+  if (!q) return true;
+  const hay = [item.kind, item.filename, item.url, item.contentType]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  return hay.includes(q);
+}
+
+function itemMatchesKind(item) {
+  if (currentKind === "all") return true;
+  return (item.kind || "media").toLowerCase() === currentKind;
+}
+
+function getFilteredItems() {
+  return allItems.filter((item) => itemMatchesQuery(item) && itemMatchesKind(item));
+}
+
+function sortItems(items) {
+  const arr = [...items];
+  if (currentSort === "name") {
+    arr.sort((a, b) => displayName(a).localeCompare(displayName(b)));
+  } else if (currentSort === "size") {
+    arr.sort((a, b) => (b.size || 0) - (a.size || 0));
+  } else {
+    arr.sort((a, b) => b.seenAt - a.seenAt);
+  }
+  return arr;
 }
 
 function groupKey(item) {
@@ -126,134 +149,112 @@ function thumbMarkup(item) {
   return `<div class="thumb thumb-fallback"><div class="thumb-loading" aria-hidden="true"></div><span>${kind === "audio" ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="20" height="20" rx="2.18"/><path d="M10 15l5-3-5-3z"/></svg>'}</span></div>`;
 }
 
-function render() {
-  const list = $("list");
-  const status = $("status");
-  const items = getFilteredItems();
-  const filterValue = ($("filter")?.value || "").trim();
-  list.innerHTML = "";
+function actionLabelFor(item) {
+  const kind = (item.kind || "").toLowerCase();
+  return (kind === "hls" || kind === "dash") ? "Merge" : "Download";
+}
 
-  if (!allItems.length) {
-    status.innerHTML = '<span class="status-dot" aria-hidden="true"></span><span>No media detected on this tab yet. Play media or reload the page.</span>';
-    status.classList.add("empty");
-    list.innerHTML = `
-      <li class="empty-state illustrated">
-        <svg class="empty-illustration" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <circle cx="60" cy="60" r="50" stroke="currentColor" stroke-width="2" opacity="0.2"/>
-          <path d="M60 30v30M45 45l15 15-15 15" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-          <circle cx="60" cy="60" r="20" stroke="currentColor" stroke-width="1.5" opacity="0.3" stroke-dasharray="8 4"/>
-        </svg>
-        <strong>Waiting for media</strong>
-        <p>Play a video, audio, or stream on the page. Detected files and manifests will appear here automatically.</p>
-        <div class="empty-actions">
-          <button class="ghost small" id="empty-refresh">Refresh scan</button>
-        </div>
-      </li>
-    `;
-    $("#empty-refresh")?.addEventListener("click", refresh);
-    return;
-  }
-
-  status.classList.remove("empty");
-  if (!items.length) {
-    status.innerHTML = `<span class="status-dot" aria-hidden="true"></span><span>No matches for "${filterValue}". ${allItems.length} detected total.</span>`;
-    status.classList.add("empty");
-    list.innerHTML = `
-      <li class="empty-state">
-        <svg class="empty-illustration" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <circle cx="60" cy="60" r="50" stroke="currentColor" stroke-width="2" opacity="0.2"/>
-          <path d="M60 30v30M60 30l20 20M60 30l-20 20" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.4"/>
-        </svg>
-        <strong>No matches</strong>
-        <p>Try a different filter term or clear the search to see all ${allItems.length} detected items.</p>
-      </li>
-    `;
-    return;
-  }
-
-  const countLabel = `${items.length} item${items.length === 1 ? "" : "s"}`;
-  status.innerHTML = `<span class="status-dot" aria-hidden="true"></span><span>${items.length !== allItems.length
-    ? `${countLabel} shown, ${allItems.length} total`
-    : `${countLabel} detected`}</span>`;
-
-  const groups = new Map();
-  for (const item of items) {
+function buildItemHtml(item) {
+  const actionLabel = actionLabelFor(item);
+  const copyBtn = `<button class="btn ghost small" data-copy="${esc(item.url)}" aria-label="Copy URL" title="Copy URL"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy</button>`;
+  const actionBtn = `<button class="btn primary small" data-url="${esc(item.url)}" data-filename="${esc(item.filename || "")}" data-kind="${esc(item.kind || "")}" aria-label="${actionLabel} ${esc(displayName(item))}">${actionLabel}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>`;
+  const hasVariants = groupKey(item) !== null;
+  let dropdown = "";
+  if (hasVariants) {
     const key = groupKey(item);
-    if (key) {
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(item);
-    } else {
-      groups.set(`solo:${item.url}`, [item]);
+    const group = allItems.filter((g) => groupKey(g) === key);
+    if (group.length > 1) {
+      const selectedUrl = selectedVariants.get(key);
+      const itemSel = (selectedUrl && group.find((g) => g.url === selectedUrl)) || group[0];
+      dropdown = `<label class="variant"><span>${group.length} versions</span>
+        <select data-group="${esc(key)}" aria-label="Choose version">
+          ${group.map((g) => `<option value="${esc(g.url)}" data-filename="${esc(g.filename || "")}" data-kind="${esc(g.kind || "")}"${g.url === itemSel.url ? " selected" : ""}>${esc(labelFor(g))}</option>`).join("")}
+        </select>
+      </label>`;
     }
   }
+  return `
+    ${thumbMarkup(item)}
+    <div class="item-main">
+      <div class="item-top">
+        <div class="meta">${metaMarkup(item)}</div>
+        <div class="btns">${copyBtn} ${actionBtn}</div>
+      </div>
+      ${dropdown}
+      <div class="name">${esc(displayName(item))}</div>
+    </div>`;
+}
 
-  for (const [key, group] of groups) {
-    const selectedUrl = selectedVariants.get(key);
-    const item = (selectedUrl && group.find((g) => g.url === selectedUrl)) || group[0];
+function render() {
+  const list = $("list");
+  list.innerHTML = "";
+  for (const item of sortItems(allItems)) {
     const li = document.createElement("li");
     li.className = "item";
     li.dataset.url = item.url;
-
-    const hasVariants = group.length > 1;
-    const dropdown = hasVariants
-      ? `<label class="variant"><span>${group.length} versions</span>
-           <select data-group="${esc(key)}" aria-label="Choose version">
-             ${group.map((g) => `<option value="${esc(g.url)}" data-filename="${esc(g.filename || "")}" data-kind="${esc(g.kind || "")}" ${g.url === item.url ? "selected" : ""}>${esc(labelFor(g))}</option>`).join("")}
-           </select>
-         </label>`
-      : "";
-
-    li.innerHTML = `
-      ${thumbMarkup(item)}
-      <div class="item-main">
-        <div class="item-top">
-          <div class="meta">${metaMarkup(item)}</div>
-          <div class="btns">
-            <button class="ghost small icon-only" data-copy="${esc(item.url)}" aria-label="Copy URL" title="Copy URL">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-            </button>
-            <button class="primary small" data-url="${esc(item.url)}" data-filename="${esc(item.filename || "")}" data-kind="${esc(item.kind || "")}" aria-label="Download ${esc(displayName(item))}">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              Download
-            </button>
-          </div>
-        </div>
-        ${dropdown}
-        <div class="name">${esc(displayName(item))}</div>
-      </div>
-    `;
+    li.innerHTML = buildItemHtml(item);
     list.appendChild(li);
   }
+  applyFilter();
+  updateStatus();
+}
+
+function updateStatus() {
+  const status = $("status");
+  if (!status) return;
+  const visible = getFilteredItems();
+  if (!allItems.length) {
+    status.innerHTML = '<span class="status-dot" aria-hidden="true"></span><span>No media detected on this tab yet. Play media or reload the page.</span>';
+    status.classList.add("empty");
+    return;
+  }
+  status.classList.remove("empty");
+  if (!visible.length) {
+    status.innerHTML = `<span class="status-dot" aria-hidden="true"></span><span>No matches for current filters. ${allItems.length} detected total.</span>`;
+    return;
+  }
+  const countLabel = `${visible.length} item${visible.length === 1 ? "" : "s"}`;
+  status.innerHTML = `<span class="status-dot" aria-hidden="true"></span><span>${countLabel} detected</span>`;
+}
+
+function applyFilter() {
+  const list = $("list");
+  const visible = getFilteredItems();
+  const visibleUrls = new Set(visible.map((i) => i.url));
+  for (const li of list.querySelectorAll("li.item")) {
+    const url = li.dataset.url;
+    if (visibleUrls.has(url)) {
+      li.classList.remove("hidden");
+    } else {
+      li.classList.add("hidden");
+    }
+  }
+  updateStatus();
 }
 
 async function refresh() {
   if (isScanning) return;
   isScanning = true;
   const refreshBtn = $("refresh-btn");
-  if (refreshBtn) {
-    refreshBtn.setAttribute("aria-pressed", "true");
-    refreshBtn.style.transform = "rotate(180deg)";
-  }
+  if (refreshBtn) refreshBtn.classList.add("scanning");
 
   const tab = await getCurrentTab();
   if (!tab?.id) {
     isScanning = false;
-    if (refreshBtn) {
-      refreshBtn.setAttribute("aria-pressed", "false");
-      refreshBtn.style.transform = "";
-    }
+    if (refreshBtn) refreshBtn.classList.remove("scanning");
     return;
   }
 
   const res = await chrome.runtime.sendMessage({ type: "get-media", tabId: tab.id }).catch(() => null);
-  allItems = res?.items || [];
-  render();
+  const items = res?.items || [];
+  if (!initialized || JSON.stringify(items) !== JSON.stringify(allItems)) {
+    allItems = items;
+    render();
+    initialized = true;
+  }
 
   isScanning = false;
-  if (refreshBtn) {
-    refreshBtn.setAttribute("aria-pressed", "false");
-    refreshBtn.style.transform = "";
-  }
+  if (refreshBtn) refreshBtn.classList.remove("scanning");
 }
 
 function resetProgress() {
@@ -263,10 +264,7 @@ function resetProgress() {
   const bar = $("progress-bar");
   const text = $("progress-text");
   const segments = $("progress-segments");
-  if (bar) {
-    bar.style.width = "0%";
-    bar.style.background = "";
-  }
+  if (bar) bar.style.width = "0%";
   if (text) text.textContent = "";
   if (segments) segments.innerHTML = "";
   if (box) box.hidden = true;
@@ -309,12 +307,12 @@ function showProgress(percent, message, segmentInfo = null) {
 
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg?.type === "merge-progress") {
-    if (activeMergeJobId && msg.jobId && msg.jobId !== activeMergeJobId) return;
+    if (activeMergeJobs.size && !activeMergeJobs.has(msg.jobId)) return;
     showProgress(msg.progress, msg.message, msg.segments ? { total: msg.segments.total, current: msg.segments.current } : null);
   }
 });
 
-async function copyText(text, btn, done = "Copied") {
+async function copyText(text, btn) {
   let ok = false;
   try {
     if (!navigator.clipboard?.writeText) throw new Error("Clipboard API unavailable");
@@ -325,15 +323,20 @@ async function copyText(text, btn, done = "Copied") {
   }
   if (!btn) return ok;
   const old = btn.innerHTML;
-  btn.innerHTML = ok ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
-  btn.classList.toggle("btn-error", !ok);
-  btn.disabled = true;
+  if (ok) {
+    btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> Copied';
+    btn.classList.add("copied");
+  } else {
+    btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> Failed';
+    btn.classList.add("failed");
+  }
   setTimeout(() => {
     btn.innerHTML = old;
-    btn.disabled = false;
-    btn.classList.remove("btn-error");
+    btn.classList.remove("copied");
+    btn.classList.remove("failed");
   }, 1500);
   if (ok) showToast("Copied to clipboard", "success");
+  else showToast("Copy failed", "error");
   return ok;
 }
 
@@ -360,7 +363,6 @@ function showToast(message, type = "success") {
         : '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>'}
     </svg>
     <span>${esc(message)}</span>
-    <div class="toast-progress"></div>
   `;
   document.body.appendChild(toast);
 
@@ -368,11 +370,6 @@ function showToast(message, type = "success") {
     toast.style.animation = "slideUp 200ms cubic-bezier(0.4, 0, 1, 1) reverse forwards";
     setTimeout(() => toast.remove(), 200);
   }, 4000);
-}
-
-function animateItemRemoval(itemEl) {
-  itemEl.classList.add("removing");
-  itemEl.addEventListener("animationend", () => itemEl.remove(), { once: true });
 }
 
 document.addEventListener("change", (e) => {
@@ -424,11 +421,11 @@ document.addEventListener("click", async (e) => {
   const old = btn.innerHTML;
   if (kind === "hls" || kind === "dash") {
     const isDash = kind === "dash";
-    btn.innerHTML = '<svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg> Merging…';
+    btn.innerHTML = `<svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg> Merging…`;
     resetProgress();
     showProgress(1, `Starting ${isDash ? "DASH" : "HLS"} merge…`);
     const jobId = `job:${Date.now()}`;
-    activeMergeJobId = jobId;
+    activeMergeJobs.add(jobId);
     const res = await chrome.runtime.sendMessage({
       type: isDash ? "merge-dash" : "merge-hls",
       url,
@@ -437,15 +434,16 @@ document.addEventListener("click", async (e) => {
     }).catch((err) => ({ ok: false, error: String(err?.message || err) }));
     if (!res?.ok) {
       showProgress(0, res?.error || "Merge failed");
+    activeMergeJobs.delete(jobId);
       const bar = $("progress-bar");
       if (bar) bar.style.background = "var(--danger)";
       btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> Failed';
-      btn.classList.add("btn-error");
       showToast(res?.error || "Merge failed", "error");
     } else {
       const msg = res.separateAudio ? `Saved ${res.name} (video track; split audio needs FFmpeg copy)` : `Saved ${res.name}`;
       showProgress(100, msg);
-      btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> ${res.name?.endsWith(".mp4") ? "Saved .mp4" : (isDash ? "Saved .mp4" : "Saved .ts")}`;
+    activeMergeJobs.delete(jobId);
+      btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> ${res.name?.endsWith(".mp4") ? "Saved .mp4" : (isDash ? "Saved .mp4" : "Saved .ts")}`;
       showToast(msg, "success");
     }
   } else {
@@ -453,18 +451,17 @@ document.addEventListener("click", async (e) => {
     const res = await chrome.runtime.sendMessage({ type: "download", url, filename }).catch((err) => ({ ok: false, error: String(err) }));
     if (!res?.ok) {
       btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> Failed';
-      btn.classList.add("btn-error");
       showToast(res?.error || "Download failed", "error");
     } else {
-      btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Started';
+      btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> Started`;
       showToast("Download started", "success");
     }
   }
   setTimeout(() => {
     setButtonLoading(btn, false);
     btn.innerHTML = old;
-    btn.classList.remove("btn-error");
-    activeMergeJobId = null;
+    btn.classList.remove("copied");
+    activeMergeJobs.delete(jobId);
     resetProgress();
   }, 2500);
 });
@@ -479,7 +476,7 @@ document.addEventListener("keydown", (e) => {
       break;
     case "x":
       e.preventDefault();
-      clearAll();
+      armClear();
       break;
     case "/":
       e.preventDefault();
@@ -491,7 +488,22 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-// Clear button
+function armClear() {
+  if (clearArmed) {
+    clearArmed = false;
+    clearAll();
+    return;
+  }
+  clearArmed = true;
+  const btn = $("clear-btn");
+  if (btn) btn.classList.add("clear-confirm");
+  clearTimer = setTimeout(() => {
+    clearArmed = false;
+    const btn = $("clear-btn");
+    if (btn) btn.classList.remove("clear-confirm");
+  }, 2500);
+}
+
 async function clearAll() {
   const tab = await getCurrentTab();
   if (!tab?.id) return;
@@ -502,8 +514,24 @@ async function clearAll() {
 }
 
 $("refresh-btn")?.addEventListener("click", refresh);
-$("clear-btn")?.addEventListener("click", clearAll);
-$("filter").addEventListener("input", render);
+$("clear-btn")?.addEventListener("click", armClear);
+
+// Filter chips
+document.querySelectorAll(".chip").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    document.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === chip)));
+    currentKind = chip.dataset.kind;
+    applyFilter();
+  });
+});
+
+// Sort select
+$("sort")?.addEventListener("change", (e) => {
+  currentSort = e.target.value;
+  render();
+});
+
+$("filter")?.addEventListener("input", applyFilter);
 
 // Initial load
 refresh();

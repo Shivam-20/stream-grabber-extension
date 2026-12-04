@@ -33,6 +33,20 @@
       <input id="filter" type="search" placeholder="Filter by type, name, or URL…" aria-label="Filter detected media" autocomplete="off" spellcheck="false">
       <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
     </div>
+    <div class="filter-row">
+      <div class="chips" role="group" aria-label="Filter by kind">
+        <button class="chip" data-kind="all" aria-pressed="true">All</button>
+        <button class="chip" data-kind="video">Video</button>
+        <button class="chip" data-kind="audio">Audio</button>
+        <button class="chip" data-kind="hls">HLS</button>
+        <button class="chip" data-kind="dash">DASH</button>
+      </div>
+      <select id="sort" aria-label="Sort detected media">
+        <option value="newest">Newest</option>
+        <option value="name">Name</option>
+        <option value="size">Size</option>
+      </select>
+    </div>
   </div>
   <div id="progress" class="progress" hidden role="status" aria-live="polite">
     <div class="progress-track">
@@ -42,17 +56,17 @@
     <span id="progress-text" class="progress-text"></span>
   </div>
   <main>
-    <div id="status" class="status empty" aria-live="polite">
+    <div id="status" class="status" aria-live="polite">
       <span class="status-dot" aria-hidden="true"></span>
       <span>Scanning current tab…</span>
     </div>
     <ul id="list" class="list" role="list" aria-label="Detected media items"></ul>
   </main>
   <footer>
-    <p>HLS and DASH streams merge in-browser (DASH saves video stream). DRM-protected and CORS-restricted streams cannot be downloaded.</p>
+    <p>HLS and DASH streams merge in-browser (DASH saves the video track). DRM-protected and CORS-blocked streams cannot be downloaded.</p>
   </footer>
   <div class="shortcuts-hint" aria-hidden="true">
-    <kbd>R</kbd> Refresh &nbsp; <kbd>X</kbd> Clear &nbsp; <kbd>/</kbd> Focus search &nbsp; <kbd>Esc</kbd> Close
+    <kbd>R</kbd> Refresh &nbsp; <kbd>X</kbd> Clear &nbsp; <kbd>/</kbd> Search &nbsp; <kbd>Esc</kbd> Close
   </div>
   <script src="popup.js" type="module"></script>
 </body>
